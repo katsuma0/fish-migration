@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ontario fish run map</title>
-<meta name="claude:search" content="Interactive map and calendar of Ontario fish migration, spawning and feeding seasons. Drag through the year to see which rivers and lakes have steelhead, salmon, walleye, bass, pike and 24 species in all on the move, with water temperature curves for each river and Great Lake. Teal map with pink, orange and green rivers. Also: fishing calendar, steelhead run tracker, salmon run dates, spawning temperature chart.">
+<meta name="claude:search" content="Interactive map and calendar of Ontario fish migration, spawning and feeding seasons. Pick a fish, a town or river and a date to see what is running, whether the season is open, and the usual water temperature and flow. Pictures of 24 fish, rivers coloured pink, orange and green with small fish swimming up them. Also: fishing calendar, steelhead and salmon run tracker, spawning temperature chart, fishing season dates.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -16,183 +16,255 @@
 --cold:light-dark(#d9e9ed,#17363f);--warm:light-dark(#0b5a6e,#5cc0d0);--city:light-dark(#5d6b62,#93a49c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:16px}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",sans-serif;line-height:1.08;margin:0;font-weight:700;text-wrap:balance}
-h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(26px,3vw,34px)}h3{font-size:21px}
-p{margin:0;max-width:68ch}a{color:var(--accent)}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,"Arial Narrow",sans-serif;line-height:1.1;margin:0;font-weight:700;text-wrap:balance}
+h1{font-size:30px;white-space:nowrap}h2{font-size:clamp(25px,2.6vw,32px)}h3{font-size:20px}
+p{margin:0;max-width:68ch}a{color:var(--accent)}ul,ol{margin:0}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--spawn);outline-offset:2px}
-.wrap{max-width:1360px;margin:auto;padding-inline:max(16px,2.2vw)}
-header{background:var(--deep);color:#fff;padding-block:22px 18px}
-header p{margin-top:8px;font-size:18px;color:#d8eaee;max-width:80ch}
-.controls{display:flex;flex-wrap:wrap;gap:12px 16px;margin-top:16px;align-items:end}
-.controls label{display:grid;gap:3px;font-size:14px;color:#cfe3e8;flex:1 1 190px;max-width:290px}
-select{height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px;width:100%}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) 392px;border-bottom:1px solid var(--line)}
-.mapbox{position:relative;height:min(68vh,680px);min-height:460px;background:var(--land2);overflow:hidden}
-#mapw{height:100%;position:relative}
-canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
-canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
+.wrap{max-width:1400px;margin:auto;padding-inline:max(16px,1.8vw)}
+.soft{color:var(--soft)}.sm{font-size:15px}
+header{background:var(--deep);color:#fff}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 28px;padding-top:14px}
+.tabs{display:flex;gap:4px}
+.tabs a{color:#d5e6ea;text-decoration:none;font-weight:600;font-size:17px;padding:10px 16px 11px;border-radius:6px 6px 0 0;min-height:44px}
+.tabs a:hover{background:#ffffff14}.tabs a[aria-current]{background:var(--panel);color:var(--ink)}
+.bar{background:var(--panel);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding-block:12px}
+.bar label{font-size:14px;color:var(--soft);display:grid;gap:3px}
+.bar .w{flex:0 1 310px}
+select,input[type=date],.plain,.meter input{height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
+.plain{width:auto;font-weight:600;min-width:44px}.plain:hover{border-color:var(--ink)}
+.bar .chkb{display:flex;align-items:center;gap:9px;height:44px;font-size:16px;color:var(--ink);cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);margin:0;flex:none}
+.when{display:flex;gap:8px;align-items:end}.when input{width:168px}
+.stripbox{background:var(--panel);border-bottom:1px solid var(--line);position:relative}
+.strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:12px max(16px,1.8vw);scroll-snap-type:x proximity;max-width:1400px;margin:auto}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 124px;scroll-snap-align:start;scroll-margin-left:52px;background:var(--bg);border:2px solid transparent;border-radius:8px;padding:6px 8px 8px;text-align:left;line-height:1.2;display:grid;align-content:start;gap:1px}
+.strip button:hover{border-color:var(--line)}.strip button[aria-pressed=true]{border-color:var(--accent)}
+.strip b{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip span{font-size:13px;color:var(--soft);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.strip .fish{width:100%;height:42px}
+.strip .all{flex-basis:92px;align-content:center;text-align:center;justify-items:center}
+.nudge{position:absolute;top:0;bottom:12px;width:44px;border:0;background:var(--panel);font-size:24px;color:var(--accent);z-index:1}
+.nudge.l{left:0}.nudge.r{right:0}
+.fish{display:block;overflow:visible}
+i.k,i.kd{display:inline-block;width:18px;height:7px;border-radius:4px;flex:none}i.kd{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.run{background:var(--run)!important}.spawn{background:var(--spawn)!important}.feed{background:var(--feed)!important}.winter{background:var(--winter)!important}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 410px}
+.mapbox{position:relative;background:var(--land2)}
+#mapw{height:clamp(470px,calc(100vh - 384px),760px);position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#map{touch-action:pan-y;cursor:grab}#map.drag{cursor:grabbing}#map.hit{cursor:pointer}#fx{pointer-events:none}
 .zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
-.zoom button,.play,.plain{height:44px;min-width:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:20px;color:var(--ink)}
-.plain{font-size:16px;padding:0 14px}
+.zoom button{height:44px;width:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:20px}
 .legend{position:absolute;left:12px;bottom:12px;background:var(--bg);border-radius:6px;padding:9px 12px;font-size:14px;line-height:1.45;display:grid;gap:2px;pointer-events:none;box-shadow:0 1px 4px #0003}
 .legend span{display:flex;align-items:center;gap:8px}
-i.k{display:inline-block;width:18px;height:7px;border-radius:4px;flex:none}
-.run{background:var(--run)}.spawn{background:var(--spawn)}.feed{background:var(--feed)}.winter{background:var(--winter)}
-.ramp{height:9px;width:100%;border-radius:4px;background:linear-gradient(90deg,var(--cold),var(--warm));margin-top:6px}
+.ramp{height:9px;border-radius:4px;background:linear-gradient(90deg,var(--cold),var(--warm));margin-top:6px}
 .rampt{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
-aside{background:var(--panel);height:min(68vh,680px);min-height:460px;overflow:auto;padding:18px 20px 24px;scrollbar-width:thin}
-aside h3{margin-bottom:4px}
-aside .sub{color:var(--soft);font-size:15px}
-.grp{margin-top:18px}
-.grp>b{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:600;padding-bottom:4px;border-bottom:1px solid var(--line)}
-.row{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 0;line-height:1.35}
-.row:hover strong{text-decoration:underline}
-.row strong{font-weight:600;display:flex;justify-content:space-between;gap:10px}
-.row strong em{font-style:normal;font-weight:500;color:var(--soft);white-space:nowrap}
-.row small{font-size:14px;color:var(--soft);display:block}
-.big{display:flex;align-items:baseline;gap:10px;margin:12px 0 2px}
-.big b{font:700 44px/1 "Barlow Semi Condensed",Barlow,sans-serif}
-.meter{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:15px}
-.meter input{width:92px;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;font-size:16px}
-.time{background:var(--deep);color:#fff;padding-block:12px 16px}
-.timebar{display:grid;grid-template-columns:auto minmax(0,1fr) 260px;gap:8px 22px;align-items:center}
-.now{display:flex;align-items:center;gap:10px}
-.now b{font:700 30px/1 "Barlow Semi Condensed",Barlow,sans-serif;min-width:3.1em}
-.time .play,.time .plain{background:#ffffff1c;border-color:#ffffff40;color:#fff}
-.play svg{display:block;margin:auto}
+aside{background:var(--panel);overflow:auto;padding:18px 20px 24px;scrollbar-width:thin;height:clamp(470px,calc(100vh - 384px),760px)}
+aside h2{font-size:26px}
+.lead{font-size:17px;line-height:1.4;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{border:0;background:var(--accent);color:var(--bg);border-radius:22px;min-height:44px;padding:0 10px 0 16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.chips button::after{content:"\00d7";font-size:22px;line-height:1}
+.grp{margin-top:20px}
+.grp>h3{display:flex;gap:9px;align-items:center;font-size:18px}
+.grp>p{font-size:14px;color:var(--soft);margin:1px 0 4px}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;line-height:1.3;min-height:56px}
+.row.n{grid-template-columns:minmax(0,1fr) auto}
+.row:hover b{text-decoration:underline}.row b{font-weight:600}
+.row .fish{width:72px;height:30px;grid-row:span 2;align-self:center}
+.row small,.row em{font-size:14px;color:var(--soft);font-style:normal}
+.row .st{display:flex;gap:7px;align-items:center;color:var(--ink);font-size:15px;line-height:1.25}
+.row .mini,.row .full{grid-column:1/-1}
+.tag{font-size:13px;font-weight:600;border-radius:5px;padding:2px 8px;white-space:nowrap;border:1.5px solid transparent;justify-self:end}
+.tag.open{background:var(--accent);color:var(--bg)}.tag.part{border-color:var(--accent);color:var(--accent)}.tag.closed,.tag.unknown{background:var(--line);color:var(--soft)}
+.mini{position:relative;height:17px;margin-top:4px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/12));display:block}
+.mini i,.lane i{position:absolute;border-radius:3px}
+.mini i.run{top:0;height:5px}.mini i.spawn{top:6px;height:5px}.mini i.feed,.mini i.winter{top:12px;height:5px}
+.mini u,.lane u{position:absolute;top:-1px;bottom:-1px;width:2px;background:var(--ink);margin-left:-1px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tile{background:var(--bg);border-radius:8px;padding:12px 14px}
+.tile b{display:block;font:700 32px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}
+.tile span{font-size:14px;color:var(--soft);display:block;line-height:1.3;margin-top:3px}
+.meter{margin-top:12px;font-size:15px}.meter summary{cursor:pointer;font-weight:600;color:var(--accent);padding:10px 0;min-height:44px}
+.meter label{display:flex;gap:10px;align-items:center}.meter input{width:100px}
+.steps{list-style:none;padding:0;margin-top:12px}
+.steps li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 12px;padding-bottom:14px;position:relative;line-height:1.3}
+.steps li::before{content:"";width:14px;height:14px;border-radius:50%;margin:3px 0 0 1px;background:var(--c)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:7px;top:19px;bottom:-3px;width:2px;background:var(--line)}
+.steps b{font-weight:600}.steps small{display:block;font-size:14px;color:var(--soft);grid-column:2}
+.steps li.now{background:var(--bg);border-radius:8px;margin:0 -12px 12px;padding:10px 12px}
+.steps li.now::after{display:none}
+.steps li.now b::after{content:"now";font-size:13px;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px;margin-left:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:14px;align-items:center}.hero .fish{width:100%;max-width:230px}
+.clock text{fill:var(--soft);font-size:13px;text-anchor:middle}.clock .c{fill:var(--ink);font-weight:600;font-size:17px;font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+.rules{margin-top:10px;font-size:15px;padding:0;list-style:none}.rules li{border-top:1px solid var(--line);padding:9px 0;line-height:1.35}.rules small{display:block;color:var(--soft);font-size:14px}
+.time{background:var(--deep);color:#fff;padding-block:12px 14px}
+.timebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 24px;align-items:center}
+.timebar .now{display:flex;align-items:center;gap:12px}.timebar .now b{font:700 30px/1 "Barlow Semi Condensed",Barlow,sans-serif;min-width:3.1em}
+.play{background:#fff;color:#0a4150;border:0;width:48px;height:48px;border-radius:50%}.play svg{display:block;margin:auto}
 .scrub{position:relative;height:74px}
-.scrub svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.scrub text{fill:#cfe3e8;font-size:13px}
+.scrub svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.scrub text{fill:#cfe3e8;font-size:13px}
 .scrub input{position:absolute;inset:0 0 18px;width:100%;margin:0;opacity:0;cursor:ew-resize;height:56px;touch-action:pan-y}
 .scrub input:focus-visible+svg .cur{stroke:var(--spawn);stroke-width:5}
-.shift{font-size:15px;color:#d8eaee}.shift b{color:#fff;font-weight:600}
-input[type=range].s{width:100%;height:32px;accent-color:#fff;margin:0;display:block}
-section{padding-block:clamp(30px,4vw,54px)}
-section.tint{background:var(--panel)}
+.season{font-size:14px;color:#cfe3e8;display:grid;gap:4px}
+.seg{display:flex;border:1px solid #ffffff50;border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;color:#fff;height:42px;padding:0 13px;font-weight:500;font-size:15px}.seg button+button{border-left:1px solid #ffffff50}
+.seg button[aria-pressed=true]{background:#fff;color:#0a4150;font-weight:600}
+section{padding-block:clamp(24px,3vw,42px)}section.tint{background:var(--panel)}
 section>.wrap>p{color:var(--soft);margin-top:8px}
 .key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px;margin-top:14px}.key span{display:flex;gap:8px;align-items:center}
-.cal{margin-top:16px;position:relative}
-.cr{display:grid;grid-template-columns:200px minmax(0,1fr) 190px;gap:0 14px;align-items:center;border-bottom:1px solid var(--line);min-height:36px}
+.sea{background:var(--ink)!important}
+.cal{margin-top:14px}
+.cr{display:grid;grid-template-columns:240px minmax(0,1fr) 190px;gap:0 14px;align-items:center;border-bottom:1px solid var(--line);min-height:40px}
 .cr.h{min-height:26px;font-size:14px;color:var(--soft)}
-.cr button{background:none;border:0;text-align:left;padding:6px 0;font-weight:500;line-height:1.2;min-height:36px}
-.cr button:hover{text-decoration:underline}
+.cr button{background:none;border:0;text-align:left;padding:4px 0;font-weight:500;line-height:1.2;min-height:40px;display:flex;align-items:center;gap:10px}
+.cr button .fish{width:58px;height:25px;flex:none}.cr button:hover{text-decoration:underline}
 .cr .d{font-size:14px;color:var(--soft);text-align:right;line-height:1.2;font-variant-numeric:tabular-nums}
-.lane{position:relative;height:28px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/12))}
-.lane i{position:absolute;border-radius:3px;height:9px}
-.lane i.run{top:1px}.lane i.spawn{top:11px}.lane i.feed,.lane i.winter{top:21px;height:6px}
-.lane u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);margin-left:-1px}
+.lane{position:relative;height:30px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/12))}
+.lane i{height:9px}.lane i.run{top:1px}.lane i.spawn{top:11px}.lane i.feed,.lane i.winter{top:21px;height:5px}.lane i.sea{top:28px;height:2px;border-radius:0}
 .mon{display:flex}.mon span{flex:1}
+.months{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-top:14px;padding:3px}
+.months button{flex:1 0 58px;height:44px;border:0;border-radius:6px;background:var(--bg);font-weight:600}.months button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 36px;margin-top:22px}
+.ev{display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 12px;padding:9px 0;border-top:1px solid var(--line);line-height:1.3;width:100%;text-align:left;background:none;border-width:1px 0 0;align-items:center}
+.ev:hover b{text-decoration:underline}.ev .fish{width:58px;height:25px;grid-row:span 2}.ev b{font-weight:600}.ev small{color:var(--soft);font-size:14px;grid-column:2}
 .two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px 44px;align-items:start}
-#chart{width:100%;height:360px;display:block;margin-top:14px;touch-action:pan-y}
-#chart text{fill:var(--soft);font-size:13px}#chart .lab{fill:var(--ink);font-weight:600}
-.facts{display:grid;gap:0;margin:14px 0 0}
-.facts div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px;align-items:start}
+.ch{width:100%;height:320px;display:block;margin-top:12px;touch-action:pan-y;overflow:visible}
+.ch text{fill:var(--soft);font-size:13px}.ch .lab{fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.facts{margin:12px 0 0}.facts div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:500}
-.tr{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:center;border-bottom:1px solid var(--line);min-height:38px}
-.tr button{background:none;border:0;text-align:left;font-weight:500;padding:6px 0;min-height:36px;line-height:1.2}.tr button:hover{text-decoration:underline}
-.tr.on button{font-weight:600;color:var(--run)}
+.fhero{display:grid;grid-template-columns:minmax(0,1.25fr) 220px minmax(0,1.35fr);gap:24px 44px;align-items:center}
+.fhero .fish{width:100%}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:18px}
+.cards button{background:var(--bg);border:2px solid transparent;border-radius:8px;padding:12px 14px;text-align:left;line-height:1.3}
+.cards button:hover{border-color:var(--line)}.cards button[aria-pressed=true]{border-color:var(--accent)}
+.cards .fish{width:100%;margin-bottom:4px}.cards b{display:block;font-weight:600;font-size:17px}.cards small{font-size:14px;color:var(--soft);display:block}
+.tr{display:grid;grid-template-columns:230px minmax(0,1fr) 150px;gap:14px;align-items:center;border-bottom:1px solid var(--line);min-height:42px}
+.tr button{background:none;border:0;text-align:left;font-weight:500;padding:4px 0;min-height:44px;line-height:1.2;display:flex;gap:10px;align-items:center}.tr button .fish{width:58px;height:25px;flex:none}.tr button:hover{text-decoration:underline}
+.tr.on button{font-weight:700}.tr .d{font-size:14px;text-align:right;color:var(--soft)}.tr .d.ok{color:var(--ink);font-weight:600}
 .deg{position:relative;height:30px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/7))}
 .deg i{position:absolute;height:10px;border-radius:3px}.deg i.spawn{top:4px}.deg i.feed{top:16px}
 .deg i.run{width:4px;top:2px;height:25px;margin-left:-2px;border-radius:2px}
+.deg u{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--ink);margin-left:-1px}
 .axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
 .chk{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 18px;margin-top:14px;font-variant-numeric:tabular-nums}
 .chk>*{padding:7px 0;border-bottom:1px solid var(--line)}.chk b{font-weight:600}
-ul{padding-left:1.1em;margin:12px 0 0;max-width:72ch}li{margin:7px 0}
-.src{columns:2;column-gap:44px;font-size:15px;max-width:none}.src li{break-inside:avoid}
-#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:260px;display:none;white-space:pre-line}
-@media(max-width:1000px){main{display:flex;flex-direction:column}.stage{display:contents}.mapbox{order:-3}.time{order:-2}aside{order:-1}.cr{grid-template-columns:170px minmax(0,1fr) 108px}aside{height:auto;max-height:none;min-height:0}.two{grid-template-columns:minmax(0,1fr)}
-.timebar{grid-template-columns:minmax(0,1fr) minmax(0,220px)}.scrub{grid-column:1/-1;grid-row:1}}
-@media(max-width:640px){.mapbox{height:60vh;min-height:400px}.cr{grid-template-columns:minmax(0,1fr) auto;padding:0 0 7px;gap:0 10px}.lane,.mon{grid-column:1/-1}.lane{grid-row:2}.cr.h>:first-child,.cr.h>:last-child{display:none}
-.cr button{min-height:40px}.tr{grid-template-columns:112px minmax(0,1fr);gap:10px}.src{columns:1}
-.timebar{grid-template-columns:minmax(0,1fr)}.mapbox{height:auto;min-height:0;background:var(--bg)}#mapw{height:56vh;min-height:380px}.legend{position:static;box-shadow:none;border-radius:0;font-size:14px;padding:10px 16px;grid-template-columns:1fr 1fr;gap:4px 12px}.ramp,.rampt{margin:0;align-self:center}.controls label{flex:1 1 140px}.lane u{width:1.5px}}
+.bul{padding-left:1.1em;margin:12px 0 0;max-width:72ch}.bul li{margin:7px 0}
+.src{padding-left:1.1em;columns:2;column-gap:44px;font-size:15px;margin-top:12px}.src li{break-inside:avoid;margin:7px 0}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 28px;margin-top:18px}.how b{display:flex;gap:9px;align-items:center;font-size:18px;font-weight:600}.how p{font-size:15px;color:var(--soft);margin-top:4px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:270px;display:none;white-space:pre-line}
+@media(max-width:1000px){.stage{display:contents}#p-map{display:flex;flex-direction:column}.time{order:1}aside{order:2;height:auto;overflow:visible}
+#mapw{height:clamp(340px,48vh,560px)}.two,.half{grid-template-columns:minmax(0,1fr)}.timebar{grid-template-columns:minmax(0,1fr) auto}.scrub{grid-column:1/-1;grid-row:1}
+.board{grid-template-columns:minmax(0,1fr)}.fhero{grid-template-columns:minmax(0,1fr) 200px}.fhero>:last-child{grid-column:1/-1}.how{grid-template-columns:1fr 1fr}
+.cr{grid-template-columns:200px minmax(0,1fr) 108px}.tr{grid-template-columns:190px minmax(0,1fr) 110px}}
+@media(max-width:640px){h1{font-size:25px}.top{padding-top:12px}.tabs{width:100%;gap:0;margin-inline:-6px;width:calc(100% + 12px)}.tabs a{flex:1;text-align:center;padding:10px 2px;font-size:16px}
+.bar .wrap{gap:10px 12px}.bar .w{flex:1 1 100%}.when{flex:1 1 auto}.when input{width:auto;flex:1}.bar .chkb{font-size:15px}
+.nudge{display:none}.strip{scroll-snap-type:none}.strip button{flex-basis:112px}.strip .all{flex-basis:80px}
+.legend{position:static;box-shadow:none;border-radius:0;padding:10px 16px;grid-template-columns:1fr 1fr;gap:4px 12px}.ramp,.rampt{margin:0;align-self:center}
+.timebar{grid-template-columns:minmax(0,1fr)}.season{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}.seg button{flex:1;padding:0 8px}
+.cr{grid-template-columns:minmax(0,1fr) auto;padding:0 0 7px;gap:0 10px}.lane,.mon{grid-column:1/-1}.lane{grid-row:2}.cr.h>:first-child,.cr.h>:last-child{display:none}
+.tr{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding-bottom:8px}.tr .deg,.tr .axis{grid-column:1/-1;grid-row:2}
+.fhero{grid-template-columns:minmax(0,1fr)}.fhero .clock{max-width:220px}.cards{grid-template-columns:1fr 1fr}.cards button{padding:10px}.how{grid-template-columns:minmax(0,1fr)}.src{columns:1}.facts div{grid-template-columns:112px minmax(0,1fr)}}
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <h1>Ontario fish run map</h1>
-  <p id="headline" aria-live="polite">When fish move, spawn and feed in Ontario rivers and lakes, worked out from water temperature.</p>
-  <div class="controls">
-    <label for="sp">Fish<select id="sp"></select></label>
-    <label for="wa">River or lake<select id="wa"></select></label>
-    <label for="vw">Zoom map to<select id="vw">
-      <option value="south">Southern Ontario</option><option value="ontario">Lake Ontario rivers</option><option value="erie">Lake Erie and St. Clair</option>
-      <option value="huron">Huron and Georgian Bay</option><option value="east">Eastern Ontario</option><option value="superior">Lake Superior</option>
-      <option value="northwest">Northwest</option><option value="all">All of Ontario</option></select></label>
-  </div>
-</div></header>
-<main>
-<div class="stage">
-  <div class="mapbox"><div id="mapw"><canvas id="map" tabindex="0" role="img" aria-label="Map of Ontario rivers and lakes coloured by what the fish are doing on the chosen date. The same information is listed beside the map."></canvas></div>
-    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
-    <div class="legend"><span><i class="k run"></i>Moving upstream</span><span><i class="k spawn"></i>Spawning</span><span><i class="k feed"></i>Best feeding water</span><span><i class="k winter"></i>Winter: ice or holding</span>
-      <div class="ramp"></div><div class="rampt"><span>0 °C</span><span>lake surface</span><span>25 °C</span></div></div>
-  </div>
-  <aside id="panel" aria-label="What is happening on this date"></aside>
-</div>
-<div class="time"><div class="wrap timebar">
-  <div class="now"><button class="play" id="play" aria-label="Play through the year"></button><b id="date"></b><button class="plain" id="today">Today</button></div>
-  <div class="scrub"><input type="range" id="day" min="1" max="365" step="1" aria-label="Day of the year"><svg id="hist" aria-hidden="true"></svg></div>
-  <label class="shift" for="shift"><span id="shiftt"></span><input class="s" type="range" id="shift" min="-3" max="3" step="0.5" value="0"></label>
+<header>
+  <div class="wrap top"><h1>Ontario fish run map</h1>
+    <nav class="tabs" id="tabs" aria-label="Sections"><a href="#map" data-tab="map">Map</a><a href="#calendar" data-tab="calendar">Calendar</a><a href="#fish" data-tab="fish">Fish</a><a href="#water" data-tab="water">Water</a><a href="#about" data-tab="about">About</a></nav></div>
+</header>
+<div class="bar" id="bar"><div class="wrap">
+  <label class="w" for="wh">Where<select id="wh"></select></label>
+  <div class="when"><label for="dt">When<input type="date" id="dt"></label><button class="plain" id="today">Today</button></div>
+  <label class="chkb" for="op"><input type="checkbox" id="op">Open seasons only</label>
 </div></div>
+<div class="stripbox" id="stripbox"><button class="nudge l" id="sl" aria-label="Earlier fish" hidden>&lsaquo;</button><div class="strip" id="strip" role="group" aria-label="Choose a fish"></div><button class="nudge r" id="sr" aria-label="More fish">&rsaquo;</button></div>
+<main>
+<div id="p-map">
+  <div class="stage">
+    <div class="mapbox"><div id="mapw"><canvas id="map" tabindex="0" role="img" aria-label="Map of Ontario rivers and lakes coloured by what the fish are doing on the chosen date. The same information is listed beside the map."></canvas><canvas id="fx" aria-hidden="true"></canvas></div>
+      <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
+      <div class="legend"><span><i class="k run"></i>Moving upstream</span><span><i class="k spawn"></i>Spawning</span><span><i class="k feed"></i>Feeding well</span><span><i class="k winter"></i>Under ice or holding</span>
+        <div class="ramp"></div><div class="rampt"><span>0 °C</span><span>lake surface</span><span>25 °C</span></div></div>
+    </div>
+    <aside id="panel" tabindex="-1" aria-label="What is happening on this date"></aside>
+  </div>
+  <div class="time"><div class="wrap timebar">
+    <div class="now"><button class="play" id="play" aria-label="Play through the year"></button><b id="date"></b></div>
+    <div class="scrub"><input type="range" id="day" min="1" max="365" step="1" aria-label="Day of the year"><svg id="hist" aria-hidden="true"></svg></div>
+    <div class="season"><span id="shiftt">Water this season</span><div class="seg" id="seg" role="group" aria-label="Water this season"><button data-shift="-1.5">Cold</button><button data-shift="0">Normal</button><button data-shift="1.5">Warm</button></div></div>
+  </div></div>
+</div>
 
-<section><div class="wrap">
-  <h2 id="calh"></h2><p id="calp"></p>
-  <div class="key"><span><i class="k run"></i>Moving upstream</span><span><i class="k spawn"></i>Spawning</span><span><i class="k feed"></i>Best feeding water</span><span><i class="k winter"></i>Under ice, or holding in rivers</span></div>
-  <div class="cal" id="cal"></div>
-</div></section>
+<div id="p-calendar" hidden>
+  <section><div class="wrap"><h2 id="calh"></h2><p id="calp"></p>
+    <div class="key"><span><i class="k run"></i>Moving upstream</span><span><i class="k spawn"></i>Spawning</span><span><i class="k feed"></i>Feeding well</span><span><i class="k winter"></i>Under ice or holding</span><span id="seak"><i class="k sea" style="height:2px"></i>Zone season open</span></div>
+    <div class="cal" id="cal"></div></div></section>
+  <section class="tint"><div class="wrap"><h2 id="moh"></h2><p id="mop"></p><div class="months" id="months" role="group" aria-label="Month"></div><div class="board" id="board"></div></div></section>
+</div>
 
-<section class="tint"><div class="wrap two">
-  <div><h2 id="chh"></h2><p id="chp" style="color:var(--soft);margin-top:8px"></p><svg id="chart" role="img" aria-label="Water temperature through the year"></svg></div>
-  <div><h3 id="fh"></h3><dl class="facts" id="facts"></dl></div>
-</div></section>
+<div id="p-fish" hidden>
+  <section id="fsec"><div class="wrap"><div class="fhero" id="fhero"></div></div></section>
+  <section class="tint"><div class="wrap"><h2>All 24 fish</h2><p>Tap one for its year, the water it likes and where to look.</p><div class="cards" id="cards"></div></div></section>
+</div>
 
-<section><div class="wrap">
-  <h2>The water each fish looks for</h2>
-  <p>Pink marks where fish start upstream, orange the spawning range, green the range they prefer for feeding and growth.</p>
-  <div class="cal" id="deg"></div>
-</div></section>
+<div id="p-water" hidden>
+  <section><div class="wrap"><h2 id="chh"></h2><p id="chs"></p>
+    <div class="half" id="charts" style="margin-top:22px"><div><h3>Water temperature, °C</h3><svg class="ch" id="chart" role="img" aria-label="Water temperature through the year"></svg><p id="chp" class="soft sm" style="margin-top:8px"></p></div>
+      <div id="flowbox"><h3>River flow, cubic metres a second</h3><svg class="ch" id="flow" role="img" aria-label="Normal river flow through the year"></svg><p id="flp" class="soft sm" style="margin-top:8px"></p></div></div></div></section>
+  <section class="tint"><div class="wrap"><h2 id="dgh"></h2><p>The black line is the water on this date. Green is the range each fish prefers, orange is where it spawns, and pink is the temperature that starts its run.</p><div id="deg" style="margin-top:16px"></div></div></section>
+</div>
 
-<section class="tint"><div class="wrap two">
-  <div><h2>How far to trust the dates</h2>
-    <p style="margin-top:10px">Each river has an average temperature curve built from real readings. A run starts when the curve crosses the temperature that species moves at. Dates are for an average year. Real runs shift by one to two weeks with the weather: the busiest steelhead days on the Ganaraska were April 4 to 9 in 2021 but April 21 to 24 in 2018.</p>
-    <ul>
-      <li><b>Rain matters and is not modelled.</b> A rise in river flow after rain often sets off the actual push of fish.</li>
-      <li>Only steelhead, Chinook, coho and Atlantic salmon could be tuned to Ontario fish counts, all on Lake Ontario. Walleye uses a published figure. For the others, the temperature that starts the run is an estimate.</li>
-      <li>River readings are mostly daytime spot samples since 2000, with few in winter, so rivers may run a little cooler than shown.</li>
-      <li>Some rivers have no readings and borrow a neighbour's curve. The panel says so when you open one.</li>
-      <li>Dams stop many fish. A coloured river does not mean fish reach its headwaters.</li>
-    </ul></div>
-  <div><h3>Map dates against the fishway counters</h3><div class="chk" id="chk"></div>
-    <p style="font-size:15px;color:var(--soft);margin-top:10px">Counts from 2018, 2021, 2022 and 2023. The starting temperatures were set using these counts, so this shows a good fit, not an independent test.</p></div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>Before you fish</h2>
-  <p>Open seasons shown here are the general rule for each fisheries zone, copied from the province's summary when this page was built. Many rivers have their own sanctuaries and closures, often timed to protect these same runs. Check the <a href="https://www.ontario.ca/document/ontario-fishing-regulations-summary">Ontario Fishing Regulations Summary</a> first. Lake sturgeon are closed all year.</p>
-  <h3 style="margin-top:30px">Where the data comes from</h3>
-  <ul class="src">
+<div id="p-about" hidden>
+  <section><div class="wrap"><h2>How to read it</h2>
+    <div class="how"><div><b><i class="k run"></i>Moving upstream</b><p>Fish are leaving the lake and swimming up rivers to spawn. This is the run.</p></div>
+      <div><b><i class="k spawn"></i>Spawning</b><p>The water is in the range where they lay eggs. Many seasons are closed to protect them.</p></div>
+      <div><b><i class="k feed"></i>Feeding well</b><p>The water is in the range the fish prefers, so it is most active.</p></div>
+      <div><b><i class="k winter"></i>Under ice or holding</b><p>Cold water. Lake fish are under the ice, and steelhead sit in deep river pools.</p></div></div></div></section>
+  <section class="tint"><div class="wrap two">
+    <div><h2>How far to trust the dates</h2>
+      <p style="margin-top:10px">Each river has an average temperature curve built from real readings. A run starts when the curve crosses the temperature that species moves at. Dates are for an average year. Real runs shift by one to two weeks with the weather: the busiest steelhead days on the Ganaraska were April 4 to 9 in 2021 but April 21 to 24 in 2018.</p>
+      <ul class="bul">
+        <li><b>Rain is not in the dates.</b> A rise in flow after rain often sets off the actual push. Each river shows how often it usually jumps, and links to its live gauge.</li>
+        <li>Only steelhead, Chinook, coho and Atlantic salmon could be tuned to Ontario fish counts, all on Lake Ontario. Walleye uses a published figure. For the others, the temperature that starts the run is an estimate.</li>
+        <li>River readings are mostly daytime spot samples since 2000, with few in winter, so rivers may run a little cooler than shown.</li>
+        <li>Some rivers have no readings and borrow a neighbour's curve. The page says so when you open one.</li>
+        <li>Dams stop many fish. A coloured river does not mean fish reach its headwaters, and the moving fish only show direction.</li>
+      </ul></div>
+    <div><h3>Map dates against the fishway counters</h3><div class="chk" id="chk"></div>
+      <p class="soft sm" style="margin-top:10px">Counts from 2018, 2021, 2022 and 2023. The starting temperatures were set using these counts, so this shows a good fit, not an independent test.</p></div>
+  </div></section>
+  <section><div class="wrap"><h2>Before you fish</h2>
+    <p>Seasons and river rules were read by a program from the province's summary when this page was built. It can miss rules that do not name the river, such as county-wide ones, and rules change. Check the <a href="https://www.ontario.ca/document/ontario-fishing-regulations-summary">Ontario Fishing Regulations Summary</a> first. Lake sturgeon are closed all year.</p>
+    <h3 style="margin-top:28px">Where the data comes from</h3>
+    <ul class="src">
     <li><a href="https://www.ontariofishes.ca/">Ontario Freshwater Fishes Life History Database</a>: spawning months and temperatures, preferred temperatures, size and lifespan.</li>
     <li><a href="https://data.ontario.ca/dataset/provincial-stream-water-quality-monitoring-network">Provincial Water Quality Monitoring Network</a>: river temperature readings, 2000 to 2025.</li>
     <li><a href="https://coastwatch.glerl.noaa.gov/statistics/average-surface-water-temperature-glsea/">NOAA CoastWatch Great Lakes</a>: daily average surface temperature of each lake since 1995.</li>
     <li><a href="https://data.ontario.ca/dataset/lake-simcoe-monitoring">Lake Simcoe</a> and <a href="https://data.ontario.ca/dataset/inland-lakes-and-streams-physical-conditions">Dorset-area lake</a> monitoring: inland lake temperatures.</li>
     <li><a href="https://www.waterqualitydata.us/">US Water Quality Portal</a>: Lake of the Woods and the Rainy, St. Marys, St. Clair, Detroit, Niagara and St. Lawrence rivers.</li>
     <li><a href="https://geohub.lio.gov.on.ca/datasets/aquatic-resource-area-line-segment">MNR Aquatic Resource Areas</a>: which species are recorded in each water. River shapes are from the Ontario Hydro Network, coastlines from Natural Earth.</li>
+    <li><a href="https://wateroffice.ec.gc.ca/">Water Survey of Canada</a>: daily river flow, 1998 to 2025.</li>
+    <li><a href="https://www.ontario.ca/document/ontario-fishing-regulations-summary">Ontario Fishing Regulations Summary</a>: zone seasons and the exceptions for each river and lake.</li>
     <li>Lake Ontario Management Unit annual reports for <a href="https://www.glfc.org/loc_mgmt_unit/LOA%2019.01.pdf">2018</a>, <a href="https://www.glfc.org/loc_mgmt_unit/LOA%2022.01.pdf">2021</a>, <a href="https://www.glfc.org/loc_mgmt_unit/LOA%2023.01.pdf">2022</a> and <a href="https://www.glfc.org/loc_mgmt_unit/LOA%2024.01.pdf">2023</a>: fish counts at Port Hope and Streetsville.</li>
     <li><a href="https://www.ontario.ca/document/water-work-timing-window-guidelines">MNR timing window guidelines</a>: the earliest spring and fall dates by region.</li>
     <li><a href="https://blog.limnology.wisc.edu/2020/04/13/learn-your-lakes-fish-on-the-move/">University of Wisconsin limnology</a>: walleye heading for rivers after ice-out at about 38 °F (3 °C).</li>
     <li><a href="https://link.springer.com/article/10.1007/s10641-022-01384-9">Blanche River lake sturgeon study</a>: how tagged fish used a spawning river over ten years.</li>
   </ul>
-  <p id="built" style="font-size:15px;margin-top:18px"></p>
-</div></section>
+    <p id="built" class="sm" style="margin-top:18px"></p></div></section>
+</div>
 </main>
 <div id="tip" role="status"></div>
 <script src="data/fish.js"></script>
 <script src="data/geo.js"></script>
 <script src="model.js"></script>
+<script src="seasons.js"></script>
+<script src="art.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

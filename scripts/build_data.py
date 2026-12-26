@@ -4,6 +4,7 @@
 Downloads are cached in .cache/, so a second run is quick. Delete .cache/gl_*.csv
 to refresh the Great Lakes temperatures. Needs: numpy, openpyxl, curl.
 """
+import heapq
 import collections, concurrent.futures as cf, csv, datetime as dt, hashlib, html, json, math, re, subprocess, urllib.parse
 from pathlib import Path
 import numpy as np
@@ -253,20 +254,130 @@ def regs(z):
     L = [x.strip() for x in t.split("\n") if x.strip()]
     first = L.index("Season")
     end = next((i for i, x in enumerate(L) if i > first and x.lower().startswith("species exceptions")), len(L))
-    key = {"rainbow trout": ["rainbow"], "pacific salmon": ["chinook", "coho", "pink"], "atlantic salmon": ["atlantic"], "brown trout": ["brown"],
-           "brook trout": ["brook"], "lake trout": ["laketrout"], "lake whitefish": ["whitefish"], "walleye": ["walleye"], "sauger": ["sauger"],
-           "yellow perch": ["perch"], "northern pike": ["pike"], "muskellunge": ["musky"], "largemouth": ["largemouth"], "smallmouth": ["smallmouth"],
-           "crappie": ["crappie"], "channel catfish": ["catfish"], "lake sturgeon": ["sturgeon"], "sunfish": ["bluegill"]}
     out = {}
     for i, x in enumerate(L[:end]):
         if x != "Season" or i < 1: continue
         head = L[i-1].lower(); txt = L[i+1].lstrip(": ").strip()
         j = i + 2
         while j < len(L)-1 and L[j] != "Limits" and L[j+1] != "Season" and len(txt) < 160: txt += " " + L[j]; j += 1
-        for k, ids in key.items():
+        for k, ids in KEY.items():
             if k in head:
                 for s in ids: out.setdefault(s, re.sub(r"\s+", " ", txt))
     return out
+
+
+KEY = {"rainbow trout": ["rainbow"], "pacific salmon": ["chinook", "coho", "pink"], "atlantic salmon": ["atlantic"], "brown trout": ["brown"],
+       "brook trout": ["brook"], "lake trout": ["laketrout"], "lake whitefish": ["whitefish"], "lake herring": ["cisco"], "walleye": ["walleye"], "sauger": ["sauger"],
+       "yellow perch": ["perch"], "northern pike": ["pike"], "muskellunge": ["musky"], "largemouth": ["largemouth"], "smallmouth": ["smallmouth"],
+       "crappie": ["crappie"], "channel catfish": ["catfish"], "lake sturgeon": ["sturgeon"], "sunfish": ["bluegill"]}
+ids_in = lambda s: [i for k, v in KEY.items() if k in s.lower() for i in v]
+
+
+def rules(w):
+    """Exceptions and sanctuaries that name this water, word for word from the zone page. k is
+    extra (added open season), own (season that replaces the zone's; all=1 for a whole lake), closed (sanctuary dates) or other (limits, gear)."""
+    t = re.sub(r"(?s)<(script|style|nav|footer).*?</\1>", "", cached(f"fmz/{w['fmz']}.html", "").read_text(errors="ignore")).replace("\xa0", " ").replace("&nbsp;", " ")
+    B = []
+    for m in re.finditer(r"(?s)<(h2|h3|h4|p|li)\b[^>]*>(.*?)(?=</\1>|<(?:h2|h3|h4|p|li|ul)\b)", t):
+        s = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m[2])))
+        s = re.sub(r" ([,.;)′″])", r"\1", s).replace("( ", "(").strip()
+        if s: B.append((m[1], s))
+    base = re.escape(re.sub(r" \(.*", "", w["name"]))
+    yes, no = re.compile(w.get("rule", "")), re.compile(w.get("notrule", "(?!)"))
+    also = re.compile(w["also"]) if w.get("also") else None
+    def mine(s):
+        head = s.split("—")[0].split(" – ")[0]
+        if "refer to" in s or no.search(s): return False
+        if also and also.match(s) and not re.search(r"except the " + base, s): return True
+        return bool(re.search(rf"(^|, |and ){base}\b(?! [Tt]ribut)", head) and yes.search(s))
+    cut = lambda s: re.sub(r"\s*\([^()]*[°º][^()]*\)", "", s)
+    whole = {"all": 1} if w.get("lake") and not w.get("gl") else {}
+    out, h2, h3, extra, season, body, when, fresh = [], "", "", False, "", None, None, False
+    def put(at, k, t, sp=(), **x):
+        t = t.strip()
+        if t: out.append(dict(at=at, k=k, t=t, **({"sp": list(sp)} if sp else {}), **x))
+    for k, s in B:
+        if k == "h2": h2, h3, season, body = s.lower(), "", "", None
+        elif k == "h3": h3, extra, body, season = s, False, None, ""
+        elif k == "h4": extra, season = s.startswith("Additional"), ""
+        elif k == "p":
+            if s.startswith("Season"): season, fresh = s[6:].lstrip(" :"), True
+            elif s.startswith("Limits") and "species exceptions" in h2:             # limits alone: a new group, unless it completes the season just above
+                season, fresh = (season + " " if fresh and "Limits" not in season else "") + s, True
+            elif "waterbody" in h2: body, when = cut(s) if mine(s) else None, None
+        elif "species exceptions" in h2:
+            sp = ids_in(h3)
+            fresh = False
+            if not sp or not mine(s): continue
+            m = re.match(r"(.*?) ?Limits ?: ?(.*)", season); a, lim = (m[1], m[2]) if m else (season, "")
+            if "Zone-wide" not in a: put(cut(s), "extra" if extra else "own", re.sub(r"^open from ", "", a), sp)
+            if lim and "Zone-wide" not in lim: put(cut(s), "other", "Limits: " + lim, sp)
+        elif "waterbody" in h2 and body:
+            a, _, b = s.partition(" — "); sp = ids_in(a); shut = re.match(r"(?i)no fishing from (.*?)( in the following areas:)?$", b if a == "Fish sanctuary" else s)
+            if when: put(body + " — " + cut(s), "closed", when)
+            elif shut and shut[2]: when = shut[1]
+            elif shut: put(body, "closed", shut[1])
+            elif a == "Fish sanctuary": put(body, "closed", "all year") if b == "closed all year" else put(body, "other", b[0].upper() + b[1:])
+            elif a == "Closed to all species": put(body, "closed", re.sub("^from ", "", b), **whole)
+            elif sp and re.match("open from |closed all|open all", b): put(body, "own", re.sub("^open from ", "", b), sp, **whole)
+            else: put(body, "other", s, sp)
+        elif "sanctuar" in h2 and mine(s) and "—" in s:
+            m = re.match(r"(?i)no fishing — (.*)", h3)
+            if m: put(cut(s), "closed", re.sub("(?i)^closed all year", "all year", m[1]))
+    return out
+
+
+def track(lines, mouth):
+    """One route up the main stem, from the mouth to the farthest point of the mapped river, for the moving fish on the map."""
+    P = [np.array(q, float) for q in lines if len(q) > 1]; V = np.concatenate(P); E = [[] for _ in V]; k = 0
+    def join(a, b, w): E[a].append((b, w)); E[b].append((a, w))
+    for q in P:
+        for i in range(len(q) - 1): join(k + i, k + i + 1, float(np.hypot(*(q[i+1] - q[i]))))
+        k += len(q)
+    for i in range(len(V)):
+        d = np.hypot(*(V - V[i]).T)
+        for j in np.nonzero((d < 8) & (np.arange(len(V)) > i))[0]: join(i, int(j), float(d[j]) * 1.2 + .1)
+    src = int(np.hypot(*(V - mouth).T).argmin()); D = np.full(len(V), np.inf); D[src] = 0; prev = {}; H = [(0.0, src)]
+    while True:
+        while H:
+            d, i = heapq.heappop(H)
+            if d > D[i]: continue
+            for j, w in E[i]:
+                if d + w < D[j]: D[j] = d + w; prev[j] = i; heapq.heappush(H, (d + w, j))
+        far = np.nonzero(np.isinf(D))[0]; near = np.nonzero(~np.isinf(D))[0]
+        if not len(far): break
+        G = np.hypot(V[far, None, 0] - V[None, near, 0], V[far, None, 1] - V[None, near, 1]); a, b = np.unravel_index(G.argmin(), G.shape)
+        if G[a, b] > 120: break                                                     # leave out pieces more than 12 km away
+        j, i = int(far[a]), int(near[b]); D[j] = D[i] + 3 * G[a, b]; prev[j] = i; H = [(D[j], j)]
+    i = int(np.where(np.isinf(D), -1, D).argmax()); out = [i]
+    while i in prev: i = prev[i]; out.append(i)
+    return simplify(V[out[::-1]].tolist(), 3)
+
+
+def flow(w):
+    """Normal daily flow at the farthest-downstream Water Survey of Canada gauge on the main stem, in five-day steps."""
+    n = re.sub(r" \(.*", "", w["name"]).upper(); b = w["bbox"]; best = []
+    S = json.loads(cached("wsc_stations.json", "https://api.weather.gc.ca/collections/hydrometric-stations/items?f=json&limit=3000&PROV_TERR_STATE_LOC=ON").read_text())["features"]
+    for f in S:
+        p, (x, y) = f["properties"], f["geometry"]["coordinates"][:2]
+        if re.match(rf"{re.escape(n)}\b", p["STATION_NAME"].replace(" BROOK", " CREEK") if "CREEK" in n else p["STATION_NAME"]) and b[0]-.2 <= x <= b[2]+.2 and b[1]-.2 <= y <= b[3]+.2:
+            best.append((p["DRAINAGE_AREA_GROSS"] or 0, p["REAL_TIME"], p["IDENTIFIER"], p["STATION_NAME"]))
+    for area, live, i, name in sorted(best, key=lambda s: (-(s[1] or 0), -s[0]))[:6]:
+        u = f"https://api.weather.gc.ca/collections/hydrometric-daily-mean/items?f=json&limit=10000&STATION_NUMBER={i}&datetime=1998-01-01/2025-12-31&properties=DATE,DISCHARGE&skipGeometry=true"
+        Q = {}
+        for f in json.loads(cached(f"wsc/{i}.json", u).read_text())["features"]:
+            d, q = f["properties"]["DATE"], f["properties"]["DISCHARGE"]
+            if q is not None and d[5:] != "02-29": Q.setdefault(int(d[:4]), {})[doy(dt.date(2001, int(d[5:7]), int(d[8:10])))] = q
+        Q = {y: v for y, v in Q.items() if len(v) > 330}
+        if len(Q) < 8: continue
+        A = np.array([[v.get(d, np.nan) for d in range(1, 366)] for v in Q.values()])
+        R = A >= 1.5 * np.fmax(np.fmin.reduce([np.roll(A, k, 1) for k in (1, 2, 3)]), .01)        # flow up by half within three days
+        c = range(3, 366, 5); win = lambda M, d, h: M[:, [(d - 1 + k) % 365 for k in range(-h, h + 1)]]
+        q3 = [np.nanpercentile(win(A, d, 4), [25, 50, 75]) for d in c]
+        r = lambda v: float(f"{v:.3g}")
+        return dict(stn=i, name=name.title(), yrs=len(Q), lo=[r(v[0]) for v in q3], q=[r(v[1]) for v in q3], hi=[r(v[2]) for v in q3],
+                    up=[round(float(win(R, d, 5).any(1).mean()), 2) for d in c])
+    return None
 
 
 def main():
@@ -278,6 +389,7 @@ def main():
         ctx = list(ex.map(lambda a: lio(*a[0], **a[1]), [
             (("LIO_Open02/MapServer/15", "POLITICAL_SUBDIVISION_CODE='CA-ON'"), dict(tol=.01, prec=3)),
             (("LIO_Open02/MapServer/11", "SYSTEM_CALCULATED_AREA>6000000"), dict(tol=.004, prec=3, fields="OFFICIAL_NAME_LABEL,SYSTEM_CALCULATED_AREA"))]))
+        FL = dict(zip([w["id"] for w in rivers], ex.map(flow, rivers)))
     tc = C / "temps.json"   # parsed readings; delete it after adding a source
     if not tc.exists(): tc.write_text(json.dumps([stream_temps(), lake_temps()]))
     S, L = json.loads(tc.read_text())
@@ -306,6 +418,8 @@ def main():
         o = dict(id=w["id"], name=w["name"], region=w["region"], kind="river" if isR else "lake", fmz=w.get("fmz") or z)
         drop = set(w.get("drop", [])) | ({"laketrout", "cisco"} - set(w.get("add", [])) if isR else set())
         o["sp"] = [k for k in ARA if (k in found or k in w.get("add", [])) and k not in drop]
+        if x := rules(dict(w, fmz=o["fmz"], lake=not isR)): o["rules"] = x
+        if isR and FL.get(w["id"]): o["flow"] = FL[w["id"]]
         o["added"] = [k for k in w.get("add", []) if k not in found]
         if w.get("est"): o["est"] = w["est"]
         if w.get("deep"): o["deep"] = 1
@@ -324,6 +438,7 @@ def main():
                 d = ((pts[:, None, 0] - shore[None, :, 0])**2 + (pts[:, None, 1] - shore[None, :, 1])**2).min(1)
                 at = pts[d.argmin()]
             else: at = pts[((pts - np.median(pts, 0))**2).sum(1).argmin()]
+            o["t"] = "M" + "L".join(f"{round(x)},{round(y)}" for x, y in track([[proj(*c) for c in q] for q in l + p], proj(*w["mouth"]) if w.get("mouth") else at))
         elif w.get("at"): at = proj(*w["at"])
         else:
             n = w.get("match", w["name"]); bb = w["bbox"]
@@ -349,6 +464,7 @@ def main():
     geo = dict(ontario=path(ont, 6, True, 25), other=path(oth, 14, True, 60), great={{"Lake Saint Clair": "c", "Lake St. Clair": "c"}.get(n, n[5].lower()): path(v, 4, True, 20) for n, v in big.items()},
                lakes=path(inland, 5, True, 45), rivers=path([p for f in ctx[0] for p in f["geometry"]["paths"] if p[0][1] < 55], 7, min_span=40),
                waters={o["id"]: [o.pop("l"), o.pop("p")] for o in out if "l" in o},
+               tracks={o["id"]: o.pop("t") for o in out if "t" in o},
                cities=[[n, *map(round, proj(x, y))] for n, x, y in [
                    ("Toronto", -79.38, 43.65), ("Ottawa", -75.70, 45.42), ("Hamilton", -79.87, 43.26), ("London", -81.25, 42.98), ("Windsor", -83.03, 42.31),
                    ("Kingston", -76.49, 44.23), ("Peterborough", -78.32, 44.30), ("Barrie", -79.69, 44.39), ("Owen Sound", -80.94, 44.57), ("Port Hope", -78.29, 43.95),
